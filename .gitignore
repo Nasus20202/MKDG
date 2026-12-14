@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.ruff_cache/
+
+# downloaded datasets and model weights (fetched by scripts)
+data/raw/
+weights/
+
+# intermediate experiment outputs
+results/cache/
