@@ -252,20 +252,29 @@ def load_sonar() -> Iterator[Sample]:
 def load_adriatic() -> Iterator[Sample]:
     """Tiles of the Adriatic side-scan mosaic for qualitative comparison (no reference).
 
-    Tiles are taken on a regular grid and the ones with the least no-data area are used.
+    The file is a rendered map: the sonar mosaic (yellow palette) on a white background, with a
+    legend, coordinate grid and blue annotation frames. Tiles are taken on a half-overlapping
+    grid; only tiles that contain sonar data alone are kept, and a fixed-seed sample of them
+    is used.
     """
-    mosaic = tifffile.imread(DATA_DIR / "adriatic" / "sss2_caorle.tif")
-    gray = mosaic[..., :3].mean(axis=-1) if mosaic.ndim == 3 else mosaic.astype(np.float32)
+    rgb = tifffile.imread(DATA_DIR / "adriatic" / "sss2_caorle.tif")[..., :3].astype(np.int16)
+    not_sonar = (
+        (rgb.min(axis=-1) > 225) | (rgb[..., 2] > rgb[..., 0] + 20) | (rgb.max(axis=-1) < 10)
+    )
+    gray = rgb.mean(axis=-1).astype(np.float32) / 255
+
     t = ADRIATIC_TILE
-    tiles = [
-        (r, c)
-        for r in range(0, gray.shape[0] - t + 1, t)
-        for c in range(0, gray.shape[1] - t + 1, t)
+    step = t // 2
+    clean = [
+        (y, x)
+        for y in range(0, gray.shape[0] - t + 1, step)
+        for x in range(0, gray.shape[1] - t + 1, step)
+        if not not_sonar[y : y + t, x : x + t].any()
     ]
-    valid = [np.mean(gray[r : r + t, c : c + t] > 0) for r, c in tiles]
-    for i in sorted(np.argsort(valid)[::-1][:N_ADRIATIC]):
-        r, c = tiles[i]
-        yield Sample(f"adriatic_{r:04d}_{c:04d}", _stretch(gray[r : r + t, c : c + t], 1, 99))
+    rng = np.random.default_rng(SEED)
+    for k in sorted(rng.choice(len(clean), min(N_ADRIATIC, len(clean)), replace=False)):
+        y, x = clean[k]
+        yield Sample(f"adriatic_{y:04d}_{x:04d}", _stretch(gray[y : y + t, x : x + t], 1, 99))
 
 
 DATASETS = {
