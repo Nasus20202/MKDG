@@ -3,10 +3,8 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 .ruff_cache/
+.pytest_cache/
 
-# downloaded datasets and model weights (fetched by scripts)
-data/raw/
+# datasets and model weights are downloaded by `edgebench download`
+data/
 weights/
-
-# intermediate experiment outputs
-results/cache/
