@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import FuncFormatter
 
 from edgebench import data
 from edgebench import methods as M
@@ -44,6 +45,16 @@ plt.rcParams.update(
         "savefig.dpi": 200,
     }
 )
+
+
+COMMA = FuncFormatter(lambda x, _pos: f"{x:g}".replace(".", ","))
+
+
+def _comma_axes(fig) -> None:
+    """Polish decimal comma on all numeric axes."""
+    for ax in fig.axes:
+        ax.xaxis.set_major_formatter(COMMA)
+        ax.yaxis.set_major_formatter(COMMA)
 
 
 def _labels() -> dict[str, str]:
@@ -104,8 +115,9 @@ def table_timing() -> None:
 def figure_pr_curves() -> None:
     curves = pd.read_csv(RESULTS_DIR / "baseline_pr.csv")
     labels = _labels()
-    fig, axes = plt.subplots(1, len(EVALUATED), figsize=(16, 3.4), sharey=True)
-    for ax, dataset in zip(axes, EVALUATED, strict=True):
+    fig, grid = plt.subplots(2, 3, figsize=(9, 6.2))
+    axes = grid.flat
+    for ax, dataset in zip(axes, EVALUATED, strict=False):
         sub = curves[curves["dataset"] == dataset]
         for method, label in labels.items():
             c = sub[(sub["method"] == method) & (sub["precision"] + sub["recall"] > 0)]
@@ -115,8 +127,13 @@ def figure_pr_curves() -> None:
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
         ax.set_aspect("equal")
-    axes[0].set_ylabel("Precyzja")
-    axes[-1].legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
+    for ax in grid[:, 0]:
+        ax.set_ylabel("Precyzja")
+    handles, legend_labels = grid[0, 0].get_legend_handles_labels()
+    grid[1, 2].axis("off")
+    grid[1, 2].legend(handles, legend_labels, loc="center", frameon=False)
+    _comma_axes(fig)
+    fig.tight_layout()
     fig.savefig(FIG_DIR / "pr_curves.pdf")
     plt.close(fig)
 
@@ -143,9 +160,11 @@ def figure_noise() -> None:
                 ax.plot(x, y, marker="o", markersize=3, label=label, **_style(method))
             ax.set_title(f"{_dataset_label(dataset)}: {NOISE_LABELS[kind].lower()}")
             ax.set_xlabel(f"Poziom szumu ({NOISE_PARAM[kind]})")
-            ax.set_ylim(0, 1)
+            # Clean BSDS results lie in a narrow band, so the full [0, 1] range would hide them.
+            ax.set_ylim(*((0, 1) if dataset == "synthetic" else (0.4, 0.8)))
         axes[row, 0].set_ylabel("Miara F (ODS)")
     axes[0, -1].legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
+    _comma_axes(fig)
     fig.tight_layout()
     fig.savefig(FIG_DIR / "noise.pdf")
     plt.close(fig)
@@ -169,6 +188,7 @@ def figure_smoothing() -> None:
     axes.flat[-1].axis("off")
     handles, legend_labels = axes.flat[0].get_legend_handles_labels()
     axes.flat[-1].legend(handles, legend_labels, loc="center", frameon=False)
+    _comma_axes(fig)
     fig.tight_layout()
     fig.savefig(FIG_DIR / "smoothing.pdf")
     plt.close(fig)
@@ -239,12 +259,12 @@ def figure_noise_examples() -> None:
 def figure_adriatic() -> None:
     """Qualitative results on the Adriatic mosaic tiles (no reference available)."""
     labels = _labels()
-    shown = ["sobel", "log", "canny", "teed"]
-    samples = list(data.load_adriatic())[:3]
+    shown = ["sobel", "canny", "teed"]
+    samples = list(data.load_adriatic())[:2]
     # No reference here. The NNSSS-optimal thresholds are close to zero (the coarse reference
     # rewards marking almost everything), so the BSDS-optimal thresholds are used instead.
     ods = _thresholds().xs("bsds", level="dataset")
-    fig, axes = plt.subplots(len(samples), 2 * len(shown), figsize=(14, 2 * len(samples)))
+    fig, axes = plt.subplots(len(samples), 2 * len(shown), figsize=(10, 1.8 * len(samples)))
     for row, sample in enumerate(samples):
         _show(axes[row, 0], sample.image, "Obraz" if row == 0 else None)
         col = 1

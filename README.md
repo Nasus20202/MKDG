@@ -26,7 +26,7 @@ Documents (Typst):
 
 ```sh
 typst compile --root docs docs/spec/spec.typ
-typst compile --root docs docs/report/report.typ
+typst compile --root . docs/report/report.typ
 ```
 
 ## Layout

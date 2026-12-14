@@ -1,9 +1,9 @@
 method,mean_ms,std_ms,n_images
-Roberts,8.8,0.5,50
-Prewitt,8.6,0.3,50
-Sobel,8.8,0.5,50
-Scharr,8.5,0.2,50
-Laplasjan,3.3,0.2,50
-LoG,5.4,0.2,50
-Canny,10.4,0.3,50
-TEED,172.6,5.5,50
+Roberts,8.7,0.3,50
+Prewitt,8.8,0.3,50
+Sobel,8.6,0.3,50
+Scharr,8.6,0.2,50
+Laplasjan,3.5,0.2,50
+LoG,5.5,0.2,50
+Canny,11.0,0.5,50
+TEED,179.7,4.9,50
