@@ -166,11 +166,11 @@ uv run edgebench app        # aplikacja w przeglądarce
 
 Wszystkie liczby w tym raporcie są wczytywane bezpośrednio z plików CSV w katalogu `results/`, a rysunki generuje skrypt, więc raport można odtworzyć w całości. Poprawność metod i oceny sprawdzają testy jednostkowe (`uv run pytest`), m.in. położenie krawędzi na obrazie ze skokiem jasności, kierunek NMS oraz wartości $P$, $R$, $F$ i FOM dla przypadków, w których znamy wynik.
 
-Aplikacja (@fig-app) pozwala wybrać obraz z dowolnego zbioru lub wczytać własny, zaznaczyć metody, ustawić $sigma$, próg i szum, a następnie porównać wyniki obok siebie. Dla obrazów ze wzorcem wyświetla $P$, $R$ i $F$ dla bieżącego progu. Notatnik `notebooks/walkthrough.ipynb` pokazuje użycie pakietu na pojedynczych obrazach i zestawia wyniki eksperymentów.
+Aplikacja (@fig-app) pozwala wybrać obraz z dowolnego zbioru lub wczytać własny, zaznaczyć metody, ustawić $sigma$, próg i szum, a następnie porównać wyniki obok siebie. Dla obrazów ze wzorcem wyświetla $P$, $R$ i $F$ dla bieżącego progu i może pokolorować wynik według oceny: trafione krawędzie, fałszywe detekcje i pominięte krawędzie wzorcowe. Druga strona aplikacji zestawia wyniki wszystkich eksperymentów w tabelach i na wykresach. Notatnik `notebooks/walkthrough.ipynb` pokazuje użycie pakietu na pojedynczych obrazach i zestawia wyniki eksperymentów.
 
 #figure(
   image("figures/app_screenshot.png", width: 100%),
-  caption: [Aplikacja do porównywania metod: obraz z BSDS500, metody Sobela, Canny'ego i TEED],
+  caption: [Aplikacja do porównywania metod: obraz z BSDS500 i ocena pikseli (zielony: trafiona krawędź, czerwony: fałszywa detekcja, niebieski: pominięta krawędź wzorcowa)],
 ) <fig-app>
 
 = Wyniki

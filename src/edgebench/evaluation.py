@@ -107,6 +107,27 @@ def evaluate_image(
     )
 
 
+def match_maps(
+    edges: np.ndarray, references: list[np.ndarray], tolerance: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per-pixel outcome of a binary edge map, for visualisation.
+
+    Returns (correct detections, false detections, missed reference pixels), using the same
+    distance criterion as `evaluate_image` and the union of all references.
+    """
+    union = np.logical_or.reduce(references)
+    if union.any():
+        dist_to_ref = ndimage.distance_transform_edt(~union)
+    else:
+        dist_to_ref = np.full(union.shape, np.inf)
+    if edges.any():
+        dist_to_det = ndimage.distance_transform_edt(~edges)
+    else:
+        dist_to_det = np.full(edges.shape, np.inf)
+    correct = edges & (dist_to_ref <= tolerance)
+    return correct, edges & ~correct, union & (dist_to_det > tolerance)
+
+
 @dataclass
 class DatasetScores:
     ods_f: float

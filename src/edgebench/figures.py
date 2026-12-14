@@ -57,6 +57,11 @@ def _comma_axes(fig) -> None:
         ax.yaxis.set_major_formatter(COMMA)
 
 
+def _save(fig, name: str) -> None:
+    fig.savefig(FIG_DIR / f"{name}.pdf")
+    plt.close(fig)
+
+
 def _labels() -> dict[str, str]:
     M.register_teed()
     return {name: m.label for name, m in M.METHODS.items()}
@@ -134,8 +139,7 @@ def figure_pr_curves() -> None:
     grid[1, 2].legend(handles, legend_labels, loc="center", frameon=False)
     _comma_axes(fig)
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "pr_curves.pdf")
-    plt.close(fig)
+    _save(fig, "pr_curves")
 
 
 def figure_noise() -> None:
@@ -166,8 +170,7 @@ def figure_noise() -> None:
     axes[0, -1].legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
     _comma_axes(fig)
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "noise.pdf")
-    plt.close(fig)
+    _save(fig, "noise")
 
 
 def figure_smoothing() -> None:
@@ -190,8 +193,7 @@ def figure_smoothing() -> None:
     axes.flat[-1].legend(handles, legend_labels, loc="center", frameon=False)
     _comma_axes(fig)
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "smoothing.pdf")
-    plt.close(fig)
+    _save(fig, "smoothing")
 
 
 def _show(ax, image, title=None, cmap="gray"):
@@ -230,8 +232,7 @@ def figure_examples() -> None:
             edges = M.METHODS[method](sample.image) >= ods[(dataset, method)]
             _show(axes[row, col], ~edges, label if row == 0 else None)
     fig.subplots_adjust(wspace=0.05, hspace=0.08)
-    fig.savefig(FIG_DIR / "examples.pdf")
-    plt.close(fig)
+    _save(fig, "examples")
 
 
 def figure_noise_examples() -> None:
@@ -252,8 +253,7 @@ def figure_noise_examples() -> None:
             edges = M.METHODS[method](noisy) >= ods[("bsds", method)]
             _show(axes[row, col], ~edges, labels[method] if row == 0 else None)
     fig.subplots_adjust(wspace=0.05, hspace=0.08)
-    fig.savefig(FIG_DIR / "noise_examples.pdf")
-    plt.close(fig)
+    _save(fig, "noise_examples")
 
 
 def figure_adriatic() -> None:
@@ -282,8 +282,7 @@ def figure_adriatic() -> None:
                 _show(axes[row, col], ~edges, title if row == 0 else None)
                 col += 1
     fig.subplots_adjust(wspace=0.05, hspace=0.08)
-    fig.savefig(FIG_DIR / "adriatic.pdf")
-    plt.close(fig)
+    _save(fig, "adriatic")
 
 
 def make_all() -> None:

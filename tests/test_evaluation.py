@@ -3,7 +3,7 @@ import warnings
 import numpy as np
 import pytest
 
-from edgebench.evaluation import aggregate, evaluate_image, tolerance_px
+from edgebench.evaluation import aggregate, evaluate_image, match_maps, tolerance_px
 from edgebench.methods import THRESHOLDS
 
 
@@ -73,3 +73,17 @@ def test_ois_is_at_least_ods():
 
 def test_tolerance_scales_with_diagonal():
     assert tolerance_px((300, 400)) == pytest.approx(0.0075 * 500)
+
+
+def test_match_maps_agrees_with_counts():
+    rng = np.random.default_rng(1)
+    ref = np.zeros((40, 40), bool)
+    ref[20, 5:35] = True
+    edges = rng.random((40, 40)) < 0.05
+    edges[21, 5:30] = True
+    correct, false, missed = match_maps(edges, [ref], 2.0)
+    counts = evaluate_image(edges.astype(np.float32), [ref], 2.0, thresholds=np.array([0.5]))
+    assert correct.sum() == counts.matched_detections[0]
+    assert (correct | false).sum() == edges.sum()
+    assert not (correct & false).any()
+    assert ref.sum() - missed.sum() == counts.matched_reference[0]

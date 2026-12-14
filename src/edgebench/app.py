@@ -9,7 +9,7 @@ from nicegui import events, ui
 from nicegui import run as runner
 from PIL import Image
 
-from edgebench import evaluation, methods
+from edgebench import evaluation, methods, results_page
 from edgebench.data import DATASETS, Sample
 from edgebench.synthetic import NOISE_LEVELS, add_noise
 
@@ -43,17 +43,42 @@ def edges_to_uint8(mask: np.ndarray) -> np.ndarray:
     return np.where(mask, 0, 255).astype(np.uint8)
 
 
+MATCH_COLORS = {"correct": (0, 160, 0), "false": (220, 0, 0), "missed": (40, 90, 255)}
+
+
+def match_to_rgb(correct: np.ndarray, false: np.ndarray, missed: np.ndarray) -> np.ndarray:
+    rgb = np.full((*correct.shape, 3), 255, np.uint8)
+    rgb[missed] = MATCH_COLORS["missed"]
+    rgb[false] = MATCH_COLORS["false"]
+    rgb[correct] = MATCH_COLORS["correct"]
+    return rgb
+
+
+def tolerance(dataset: str, shape: tuple[int, int]) -> float:
+    return 2.0 if dataset == "synthetic" else evaluation.tolerance_px(shape)
+
+
 def compute(key: tuple, image: np.ndarray, method: methods.Method, sigma: float | None):
-    """Strength map and processing time (ms), cached per (image, noise, method, sigma)."""
+    """Strength map and processing time (ms), cached per (image, noise, method, sigma).
+
+    The strength map of Canny needs one hysteresis pass per threshold, so the reported time
+    is that of a single Canny run at one threshold, as in the timing experiment.
+    """
     if key not in strengths:
         start = time.perf_counter()
         strength = method(image, sigma)
-        strengths[key] = (strength, (time.perf_counter() - start) * 1000)
+        elapsed = time.perf_counter() - start
+        if method.name == "canny":
+            s = method.default_sigma if sigma is None else sigma
+            start = time.perf_counter()
+            methods.canny_binary(methods.to_gray(image), s, 0.3)
+            elapsed = time.perf_counter() - start
+        strengths[key] = (strength, elapsed * 1000)
     return strengths[key]
 
 
 def evaluate(strength: np.ndarray, refs: list[np.ndarray], dataset: str, threshold: float):
-    tol = 2.0 if dataset == "synthetic" else evaluation.tolerance_px(strength.shape)
+    tol = tolerance(dataset, strength.shape)
     counts = evaluation.evaluate_image(strength, refs, tol, thresholds=np.array([threshold]))
     p, r, f = counts.precision_recall_f()
     return float(p[0]), float(r[0]), float(f[0])
@@ -157,17 +182,20 @@ async def page() -> None:
                     ui.label(f"liczba adnotacji: {len(refs)}").classes("text-caption")
             for method, strength, ms, scores in panels:
                 with card(method.label):
+                    edges = methods.binarize(strength, threshold)
                     if show_strength.value:
                         show_image((255 * (1 - strength)).astype(np.uint8))
+                    elif show_match.value and refs:
+                        tol = tolerance(dataset.value, edges.shape)
+                        show_image(match_to_rgb(*evaluation.match_maps(edges, refs, tol)))
                     else:
-                        show_image(edges_to_uint8(methods.binarize(strength, threshold)))
+                        show_image(edges_to_uint8(edges))
                     ui.label(f"czas: {ms:.1f} ms").classes("text-caption")
                     if scores:
                         p, r, f = scores
                         ui.label(f"F = {f:.3f}  P = {p:.3f}  R = {r:.3f}").classes("text-caption")
 
-    with ui.header().classes("items-center"):
-        ui.label("Porównanie metod detekcji krawędzi").classes("text-h6")
+    results_page.header()
 
     with ui.row().classes("w-full no-wrap items-start p-2 gap-6"):
         with ui.column().classes("gap-3").style("width: 300px; min-width: 300px"):
@@ -199,7 +227,7 @@ async def page() -> None:
             method_select = (
                 ui.select(
                     {m.name: m.label for m in methods.METHODS.values()},
-                    value=["sobel", "canny"],
+                    value=list(methods.METHODS),
                     multiple=True,
                     label="Metody",
                     on_change=results.refresh,
@@ -237,6 +265,23 @@ async def page() -> None:
             noise_level.set_visibility(False)
 
             show_strength = ui.checkbox("Pokaż mapę siły krawędzi", on_change=results.refresh)
+            show_match = ui.checkbox("Pokaż ocenę pikseli", on_change=results.refresh)
+            with (
+                ui.column()
+                .classes("gap-0 text-caption pl-9")
+                .bind_visibility_from(show_match, "value")
+            ):
+                for key, text in [
+                    ("correct", "trafiona krawędź"),
+                    ("false", "fałszywa detekcja"),
+                    ("missed", "pominięta krawędź wzorcowa"),
+                ]:
+                    with ui.row().classes("items-center gap-2"):
+                        r, g, b = MATCH_COLORS[key]
+                        ui.element("div").style(
+                            f"width: 12px; height: 12px; background: rgb({r},{g},{b})"
+                        )
+                        ui.label(text)
 
         with ui.column().classes("grow"):
             await results()
