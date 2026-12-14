@@ -90,6 +90,8 @@ def table_baseline() -> None:
 
     wide = df.pivot(index="method", columns="dataset", values="ods_f")
     wide = wide.loc[list(labels.values()), [_dataset_label(d) for d in EVALUATED]]
+    trivial = pd.read_csv(RESULTS_DIR / "trivial.csv").set_index("dataset")["f"]
+    wide.loc["Wszystkie piksele"] = [trivial[d] for d in EVALUATED]
     wide.reset_index().to_csv(TAB_DIR / "ods_by_dataset.csv", index=False, float_format="%.3f")
 
 

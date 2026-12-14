@@ -129,6 +129,13 @@ def log_strength(gray: np.ndarray, sigma: float) -> np.ndarray:
     return zero_crossing_strength(response)
 
 
+def canny_binary(gray: np.ndarray, sigma: float, high: float, low_ratio: float = 0.4) -> np.ndarray:
+    """Canny edge map for a single (high) threshold, as it would be used in practice."""
+    return apply_hysteresis_threshold(
+        gradient_strength(gray, "sobel", sigma), low_ratio * high, high
+    )
+
+
 def canny_strength(gray: np.ndarray, sigma: float, low_ratio: float = 0.4) -> np.ndarray:
     """Canny: Sobel gradient after Gaussian smoothing, NMS and hysteresis thresholding.
 

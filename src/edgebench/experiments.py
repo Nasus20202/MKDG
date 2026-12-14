@@ -108,6 +108,29 @@ def baseline() -> None:
         results = [run_conditions(d, conditions, pool) for d in EVALUATED]
     _save(pd.concat([r[0] for r in results]), "baseline.csv")
     _save(pd.concat([r[1] for r in results]), "baseline_pr.csv")
+    _save(trivial_reference(), "trivial.csv")
+
+
+def trivial_reference() -> pd.DataFrame:
+    """Scores of a "detector" that marks every pixel as an edge.
+
+    With a tolerance radius, such a map has recall 1 and precision equal to the fraction of
+    pixels lying near a reference edge. It shows how much of a dataset's F-measure can be
+    reached without detecting anything.
+    """
+    rows = []
+    for dataset in EVALUATED:
+        counts = [
+            evaluate_image(
+                np.ones(s.image.shape[:2], np.float32),
+                s.references,
+                _tolerance(dataset, s.image.shape[:2]),
+            )
+            for s in data.DATASETS[dataset][1]()
+        ]
+        scores = aggregate(counts)
+        rows.append({"dataset": dataset, "f": scores.ods_f, "precision": scores.ods_precision})
+    return pd.DataFrame(rows)
 
 
 def noise() -> None:
@@ -144,7 +167,12 @@ def smoothing() -> None:
 
 
 def timing(repeats: int = 3) -> None:
-    """Experiment 4: mean time per BSDS image (481x321), single CPU thread for every method."""
+    """Experiment 4: mean time per BSDS image (481x321), single CPU thread for every method.
+
+    Times include producing a binary edge map at one threshold. For Canny this is a single
+    hysteresis pass; the strength map used in evaluation needs one pass per threshold and
+    would overstate its cost.
+    """
     import torch
 
     torch.set_num_threads(1)
@@ -153,13 +181,22 @@ def timing(repeats: int = 3) -> None:
     images = [s.image for s in data.load_bsds()]
     rows = []
     for name, method in tqdm(M.METHODS.items(), desc="timing"):
-        method(images[0])  # warm-up (model loading, caches)
+        if name == "canny":
+
+            def detect(image, s=method.default_sigma):
+                return M.canny_binary(M.to_gray(image), s, 0.3)
+        else:
+
+            def detect(image, method=method):
+                return M.binarize(method(image), 0.3)
+
+        detect(images[0])  # warm-up (model loading, caches)
         per_image = []
         for image in images:
             runs = []
             for _ in range(repeats):
                 start = time.perf_counter()
-                method(image)
+                detect(image)
                 runs.append(time.perf_counter() - start)
             per_image.append(min(runs))
         rows.append(
